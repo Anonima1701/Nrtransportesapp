@@ -22,7 +22,7 @@ export const navItems = [
   { title: "Configurações", url: "/configuracoes", icon: Settings },
 ] as const;
 
-export function AppSidebar() {
+export function AppSidebar({ admin }: { admin: boolean }) {
   const path = useRouterState({ select: (s) => s.location.pathname });
   const { setOpenMobile } = useSidebar();
   const qc = useQueryClient();
@@ -42,8 +42,8 @@ export function AppSidebar() {
           <img
             src={logo}
             alt="NR Transportes"
-            width={1215}
-            height={1215}
+            width={1228}
+            height={1281}
             className="h-20 w-auto object-contain transition-all group-data-[collapsible=icon]:h-11"
           />
         </div>
@@ -52,7 +52,7 @@ export function AppSidebar() {
         <SidebarGroup>
           <SidebarGroupContent>
             <SidebarMenu>
-              {navItems.map((it) => (
+              {navItems.filter(it => admin || it.url === "/dashboard").map((it) => (
                 <SidebarMenuItem key={it.url}>
                   <SidebarMenuButton asChild isActive={path === it.url} tooltip={it.title} size="lg">
                     <Link to={it.url} onClick={() => setOpenMobile(false)}>

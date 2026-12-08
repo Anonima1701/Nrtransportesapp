@@ -14,6 +14,12 @@ export type Database = {
   }
   public: {
     Tables: {
+      admin_requests: {
+        Row: { user_id: string; nome: string; requested_at: string; status: string; approved_by: string | null; approved_at: string | null }
+        Insert: { user_id: string; nome?: string; requested_at?: string; status?: string; approved_by?: string | null; approved_at?: string | null }
+        Update: { user_id?: string; nome?: string; requested_at?: string; status?: string; approved_by?: string | null; approved_at?: string | null }
+        Relationships: []
+      }
       clientes: {
         Row: {
           cidade: string | null
