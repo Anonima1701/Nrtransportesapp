@@ -1,3 +1,4 @@
+import { OperacaoViagem } from "@/components/OperacaoViagem";
 import { useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -27,7 +28,7 @@ const statuses: Record<string, { label: string; color: string }> = {
   cancelado: { label: "Cancelado", color: "bg-red-100 text-red-900 border-red-300" },
 };
 const statusOf = (s: string) => statuses[s] ?? { label: s, color: "bg-muted text-foreground border-border" };
-const selection = "id, origem, destino, data_ida, data_volta, status, tipo, passageiros, observacoes, clientes(nome), motoristas(nome), veiculos(modelo, placa)" as const;
+const selection = "id, inicio_real, fim_real, km_inicial, km_final, valor, origem, destino, data_ida, data_volta, status, tipo, passageiros, observacoes, clientes(nome), motoristas(nome), veiculos(modelo, placa)" as const;
 async function fetchServices(start: string, end: string) {
   const query = () => supabase.from("servicos").select(selection)
     .lt("data_ida", `${end}T00:00:00-03:00`)
@@ -154,7 +155,7 @@ export function AgendaDashboard() {
       {saveError && <p role="alert" className="break-words text-sm text-destructive">{saveError}</p>}
       <Button type="button" className="w-full" disabled={saving || newStatus === detail.status || !Object.prototype.hasOwnProperty.call(statuses, newStatus)} onClick={() => void saveStatus()}>{saving ? "Salvando..." : "Salvar alteração"}</Button>
       <p className="text-xs text-muted-foreground">A atualização muda a situação do serviço, sem registrar pagamentos nem alterar os horários previstos.</p>
-    </section><Button asChild variant="outline" className="w-full"><Link to="/agenda">Abrir Agenda e Orçamentos</Link></Button></div>}</DialogContent></Dialog>
+    </section><OperacaoViagem key={detail.id} s={detail} onSaved={v=>setDetail(old=>old?{...old,...v}:old)}/><Button asChild variant="outline" className="w-full"><Link to="/agenda">Abrir Agenda e Orçamentos</Link></Button></div>}</DialogContent></Dialog>
   </section>;
 }
 function keyLabel(s: Service, day: string) { return day === dayKey(s.data_ida) ? `Saída ${timeLabel(s.data_ida)}` : s.data_volta && day === dayKey(s.data_volta) ? `Retorno ${timeLabel(s.data_volta)}` : "Serviço em curso no período"; }

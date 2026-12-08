@@ -377,8 +377,48 @@ export type Database = {
           },
         ]
       }
+      despesas_viagem: {
+        Row: {
+          id: string
+          servico_id: string
+          categoria: string
+          descricao: string
+          valor: number
+          valor_pago: number
+          vencimento: string | null
+          created_at: string
+          criado_por: string | null
+        }
+        Insert: {
+          id?: string
+          servico_id: string
+          categoria: string
+          descricao?: string
+          valor: number
+          valor_pago?: number
+          vencimento?: string | null
+          created_at?: string
+          criado_por?: string | null
+        }
+        Update: {
+          id?: string
+          servico_id?: string
+          categoria?: string
+          descricao?: string
+          valor?: number
+          valor_pago?: number
+          vencimento?: string | null
+          created_at?: string
+          criado_por?: string | null
+        }
+        Relationships: [{ foreignKeyName: "despesas_viagem_servico_id_fkey"; columns: ["servico_id"]; isOneToOne: false; referencedRelation: "servicos"; referencedColumns: ["id"] }]
+      }
       servicos: {
         Row: {
+          inicio_real: string | null
+          fim_real: string | null
+          km_inicial: number | null
+          km_final: number | null
           cliente_id: string | null
           confirmado_em: string | null
           confirmado_por: string | null
@@ -401,6 +441,10 @@ export type Database = {
           veiculo_id: string | null
         }
         Insert: {
+          inicio_real?: string | null
+          fim_real?: string | null
+          km_inicial?: number | null
+          km_final?: number | null
           cliente_id?: string | null
           confirmado_em?: string | null
           confirmado_por?: string | null
@@ -423,6 +467,10 @@ export type Database = {
           veiculo_id?: string | null
         }
         Update: {
+          inicio_real?: string | null
+          fim_real?: string | null
+          km_inicial?: number | null
+          km_final?: number | null
           cliente_id?: string | null
           confirmado_em?: string | null
           confirmado_por?: string | null
@@ -540,6 +588,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      pagar_despesa_viagem: { Args: { _id: string; _valor: number }; Returns: undefined }
       registrar_pagamento_manutencao: { Args: { _id: string; _valor: number }; Returns: undefined }
       solicitacoes_admin: { Args: Record<PropertyKey, never>; Returns: { user_id: string; email: string; nome: string }[] }
       aprovar_admin: { Args: { _id: string }; Returns: undefined }

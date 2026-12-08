@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/PageHeader";
 import { OrcamentoPagamento } from "@/components/OrcamentoPagamento";
@@ -20,7 +20,9 @@ function Page() {
   const orcamentos=useList("orcamentos","*, clientes(nome, tipo_cliente)");
   const servicos=useList("servicos","*, clientes(nome, tipo_cliente)");
   const manutencoes=useList("manutencoes","*, veiculos(placa, modelo)");
-  const consultas=[pagamentos,orcamentos,servicos,manutencoes];
+  const despesas=useQuery({queryKey:["despesas_viagem","financeiro"],queryFn:async()=>{const rows=[];for(let i=0;;i+=200){const {data,error}=await supabase.from("despesas_viagem").select("*, servicos(origem,destino)").order("id").range(i,i+199);if(error)throw error;rows.push(...data);if(data.length<200)return rows;}}});
+  const dv=despesas.data??[];
+  const consultas=[pagamentos,orcamentos,servicos,manutencoes,despesas];
   const erro=consultas.find(q=>q.error)?.error;
   const loading=consultas.some(q=>q.isLoading);
   const lista=orcamentos.data??[];
@@ -31,16 +33,16 @@ function Page() {
   const desconhecidos=m.filter(x=>x.valor_pago==null);
   const soma=(rows:Row[],fn:(x:Row)=>number)=>rows.reduce((a,x)=>a+fn(x),0);
   const recebido=soma(pagos,p=>Number(p.valor));
-  const pago=soma(m,p=>Number(p.valor_pago??0));
+  const pago=soma(m,p=>Number(p.valor_pago??0))+dv.reduce((a,d)=>a+Number(d.valor_pago),0);
   const receber=soma(recebiveis,p=>p.saldo);
-  const pagar=soma(pendentes,p=>Number(p.custo)-Number(p.valor_pago));
-  return <div className="space-y-4"><PageHeader title="Financeiro" subtitle="Recebimentos e despesas de manutenção" />
+  const pagar=soma(pendentes,p=>Number(p.custo)-Number(p.valor_pago))+dv.reduce((a,d)=>a+Number(d.valor)-Number(d.valor_pago),0);
+  return <div className="space-y-4"><PageHeader title="Financeiro" subtitle="Recebimentos, manutenção e despesas de viagem" />
     <div className="flex flex-wrap gap-2" role="group" aria-label="Seções financeiras">{[["geral","Visão geral"],["receber","A receber"],["pagar","A pagar"],["historico","Histórico de recebimentos"]].map(([v,t])=><Button key={v} size="sm" variant={aba===v?"default":"outline"} aria-pressed={aba===v} onClick={()=>setAba(v)}>{t}</Button>)}</div>
     {loading?<p>Carregando financeiro...</p>:erro?<p role="alert" className="text-destructive">{erro.message}</p>:<>
-    {aba==="geral" && <><div className="grid grid-cols-2 gap-3">{[["Total recebido",recebido,"receber"],["Contas a receber",receber,"receber"],["Manutenção: total pago informado",pago,"pagar"],["Manutenção: saldo a pagar",pagar,"pagar"]].map(([t,v,a])=><Button key={String(t)} variant="outline" className="h-auto whitespace-normal flex-col items-start p-4" onClick={()=>setAba(String(a))}><span className="text-xs">{t}</span><b className="text-lg">{brl(Number(v))}</b></Button>)}</div><p className="rounded-lg border p-3">Recebimentos menos manutenção paga: <b>{brl(recebido-pago)}</b>. Não representa o lucro ou saldo bancário da empresa.</p></>}
+    {aba==="geral" && <><div className="grid grid-cols-2 gap-3">{[["Total recebido",recebido,"receber"],["Contas a receber",receber,"receber"],["Despesas: total pago informado",pago,"pagar"],["Despesas: saldo a pagar",pagar,"pagar"]].map(([t,v,a])=><Button key={String(t)} variant="outline" className="h-auto whitespace-normal flex-col items-start p-4" onClick={()=>setAba(String(a))}><span className="text-xs">{t}</span><b className="text-lg">{brl(Number(v))}</b></Button>)}</div><p className="rounded-lg border p-3">Recebimentos menos despesas pagas: <b>{brl(recebido-pago)}</b>. Não representa o lucro ou saldo bancário da empresa.</p></>}
     {(aba==="geral"||aba==="pagar")&&desconhecidos.length>0&&<p className="rounded-lg border p-3 text-sm">{desconhecidos.length} manutenção(ões) sem total pago informado. <Link to="/manutencao" className="underline">Concilie os registros antigos</Link>. Não incluídas no saldo a pagar.</p>}
     {aba==="receber"&&<section className="space-y-3"><h2 className="font-semibold">Contas a receber · {brl(receber)}</h2>{!recebiveis.length&&<p>Nenhuma conta a receber.</p>}{recebiveis.map(o=><div key={o.id} className="rounded-xl border bg-card p-4 space-y-2"><div className="flex flex-wrap justify-between gap-2"><b>{o.clientes?.nome??"Sem cliente"} · {o.clientes?.tipo_cliente??""}</b><b>{brl(o.saldo)}</b></div><p>{o.origem} → {o.destino}</p><p className="text-sm">Contratado: {brl(o.valor)} · Recebido: {brl(o.recebido)}</p><p className="text-sm">Vencimento: {dataBR(o.vencimento_recebimento)} · {o.vencimento_recebimento ? o.vencimento_recebimento<hojeBR()?"Vencido":"Pendente":"Sem vencimento definido"}</p>{o.avulso?<p className="text-sm">Serviço antigo sem orçamento. Conciliação manual necessária.</p>:<Button size="sm" variant="outline" onClick={()=>setId(id===o.id?"":o.id)}>{id===o.id?"Fechar":"Registrar recebimento"}</Button>}{id===o.id&&!o.avulso&&<OrcamentoPagamento key={o.id} o={o}/>}</div>)}</section>}
-    {aba==="pagar"&&<section className="space-y-3"><h2 className="font-semibold">Contas a pagar · {brl(pagar)}</h2>{!pendentes.length&&<p>Nenhuma pendência de manutenção com saldo conhecido.</p>}{pendentes.map(x=><ContaPagar key={x.id} m={x}/>)}</section>}
+    {aba==="pagar"&&<section className="space-y-3"><h2 className="font-semibold">Contas a pagar · {brl(pagar)}</h2>{!pendentes.length&&<p>Nenhuma pendência de manutenção com saldo conhecido.</p>}{pendentes.map(x=><ContaPagar key={x.id} m={x}/>)}<h3 className="font-semibold">Despesas de viagem</h3>{dv.filter(d=>d.valor>d.valor_pago).map(d=><DespesaPagar key={d.id} d={d}/>)}</section>}
     {aba==="historico"&&<section className="rounded-xl bg-card p-4 space-y-3"><h2 className="font-semibold">Histórico de recebimentos</h2>{!pagos.length&&<p>Nenhum recebimento registrado.</p>}{pagos.map(p=><div key={p.id} className="flex flex-wrap justify-between gap-2 border-t pt-2 text-sm"><span>{p.orcamentos?.clientes?.nome??"Avulso"} · {p.orcamentos?.destino??""} · {dataBR(p.data)} · {String(p.forma).toUpperCase()}</span><b>{brl(p.valor)}</b></div>)}</section>}
     </>}
   </div>;
@@ -55,4 +57,10 @@ function ContaPagar({m}:{m:Row}){
     setBusy(true);try{const {error}=await supabase.rpc("registrar_pagamento_manutencao",{_id:m.id,_valor:v});if(error)throw error;setValor("");toast.success("Pagamento registrado");await qc.invalidateQueries();}catch(e){toast.error((e as Error).message??String(e));}finally{setBusy(false);}
   }
   return <div className="rounded-xl border bg-card p-4 space-y-2"><div className="flex flex-wrap justify-between gap-2"><b>{m.descricao} · {m.fornecedor??"Fornecedor não informado"}</b><b>{brl(saldo)}</b></div><p className="text-sm">{m.veiculos?.placa??"—"} · Total {brl(m.custo)} · Entrada {brl(m.valor_entrada)} · Pago {brl(m.valor_pago)}</p><div className="divide-y text-sm">{parcelasManutencao(m).filter(p=>p.saldo>0).map(p=><div key={p.numero} className="flex flex-wrap justify-between gap-2 py-2"><span>Parcela {p.numero}/{m.quantidade_parcelas} · {dataBR(p.vencimento)} {p.vencimento&&p.vencimento<hojeBR()?"· Vencida":""}</span><span>{brl(p.saldo)} de {brl(p.valor)}</span></div>)}</div><div className="flex flex-wrap gap-2"><Input className="flex-1 min-w-32" aria-label="Valor pago nesta operação" type="number" min="0.01" step="0.01" max={saldo} value={valor} onChange={e=>setValor(e.target.value)} placeholder="Valor pago (R$)"/><Button disabled={busy||!valor} onClick={()=>void registrar()}>Registrar pagamento</Button></div><p className="text-xs text-muted-foreground">Abatimento das parcelas mais antigas primeiro. Parcelas mensais, sem juros adicionais.</p></div>;
+}
+
+function DespesaPagar({d}:{d:{id:string;categoria:string;descricao:string;valor:number;valor_pago:number;vencimento:string|null;servicos:{origem:string;destino:string}|null}}){
+ const [v,setV]=useState("");const [busy,setBusy]=useState(false);const qc=useQueryClient();const saldo=Math.round((d.valor-d.valor_pago)*100)/100;
+ async function pagar(){const n=Number(v);if(busy||!Number.isFinite(n)||n<=0||n>saldo){toast.error("Valor inválido");return;}if(!confirm(`Confirmar pagamento de ${brl(n)}?`))return;setBusy(true);try{const {error}=await supabase.rpc("pagar_despesa_viagem",{_id:d.id,_valor:n});if(error)throw error;setV("");toast.success("Pagamento registrado");await qc.invalidateQueries();}catch(e){toast.error(e&&typeof e==="object"&&"message" in e?String(e.message):String(e));}finally{setBusy(false);}}
+ return <div className="rounded-xl border bg-card p-4 space-y-2"><b>{d.categoria} · {d.servicos?.origem} → {d.servicos?.destino}</b><p>{d.descricao}</p><p>Total {brl(d.valor)} · Pago {brl(d.valor_pago)} · Saldo {brl(saldo)}</p><p>Vencimento: {dataBR(d.vencimento)} {d.vencimento&&d.vencimento<hojeBR()?"· Vencido":""}</p><div className="flex gap-2"><Input aria-label="Valor do pagamento" type="number" min="0.01" step="0.01" max={saldo} value={v} onChange={e=>setV(e.target.value)}/><Button disabled={busy||!v} onClick={()=>void pagar()}>Pagar</Button></div></div>;
 }
