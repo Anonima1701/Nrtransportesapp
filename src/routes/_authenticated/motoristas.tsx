@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { GestaoContasMotorista } from "@/components/GestaoContasMotorista";
 import { EntityPage } from "@/components/EntityPage";
 
 export const Route = createFileRoute("/_authenticated/motoristas")({
@@ -8,7 +9,7 @@ export const Route = createFileRoute("/_authenticated/motoristas")({
 
 function Page() {
   return (
-    <EntityPage table="motoristas" title="Motoristas" orderBy="nome" ascending
+    <> <GestaoContasMotorista /> <EntityPage table="motoristas" title="Motoristas" orderBy="nome" ascending
       fields={[
         { name: "nome", label: "Nome", required: true },
         { name: "telefone", label: "Telefone", type: "tel" },
@@ -17,6 +18,6 @@ function Page() {
         { name: "observacoes", label: "Observações", type: "textarea" },
       ]}
       renderItem={(r) => ({ title: r.nome, badge: r.ativo ? "ativo" : "inativo",
-        subtitle: <><span className={r.disponivel ? "text-success" : "text-destructive"}>{r.disponivel ? "Disponível" : "Indisponível"}</span>{` · ${r.telefone ?? "Sem telefone"}`}{r.observacoes && <p className="mt-1 break-words">{r.observacoes}</p>}</> })} />
+        subtitle: <><span className={r.disponivel ? "text-success" : "text-destructive"}>{r.disponivel ? "Disponível" : "Indisponível"}</span>{` · ${r.telefone ?? "Sem telefone"}`}{r.observacoes && <p className="mt-1 break-words">{r.observacoes}</p>}</> })} /> </>
   );
 }

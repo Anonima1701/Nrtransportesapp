@@ -317,8 +317,14 @@ export type Database = {
           },
         ]
       }
+      estornos_financeiros: {
+        Row: { id: string; origem: string; lancamento_id: string; valor: number; motivo: string; registrado_por: string; registrado_em: string }
+        Insert: never
+        Update: never
+        Relationships: []
+      }
       historico_despesas: {
-        Row: { id: string; origem: string; origem_id: string; descricao: string; valor: number; tipo: string; forma: string | null; registrado_por: string | null; registrado_em: string }
+        Row: { estorno_de: string | null; id: string; origem: string; origem_id: string; descricao: string; valor: number; tipo: string; forma: string | null; registrado_por: string | null; registrado_em: string }
         Insert: never
         Update: never
         Relationships: []
@@ -594,6 +600,16 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      contas_motoristas_admin: { Args: Record<PropertyKey, never>; Returns: { user_id: string; email: string; nome: string; motorista_id: string | null }[] }
+      vincular_motorista: { Args: { _motorista: string; _usuario: string | null }; Returns: undefined }
+      meu_motorista: { Args: Record<PropertyKey, never>; Returns: string | null }
+      painel_motorista: { Args: Record<PropertyKey, never>; Returns: Json }
+      executar_viagem_motorista: { Args: { _id: string; _acao: string; _km: number }; Returns: undefined }
+      enviar_relato_motorista: { Args: { _id: string; _categoria: string; _descricao: string; _valor: number | null }; Returns: undefined }
+      listar_relatos_motorista: { Args: Record<PropertyKey, never>; Returns: Json }
+      analisar_relato_motorista: { Args: { _id: string; _aprovar: boolean }; Returns: undefined }
+
+      estornar_lancamento: { Args: { _origem: string; _id: string; _motivo: string }; Returns: undefined }
       pagar_com_historico: { Args: { _origem: string; _id: string; _valor: number; _forma: string }; Returns: undefined }
       pagar_despesa_viagem: { Args: { _id: string; _valor: number }; Returns: undefined }
       registrar_pagamento_manutencao: { Args: { _id: string; _valor: number }; Returns: undefined }

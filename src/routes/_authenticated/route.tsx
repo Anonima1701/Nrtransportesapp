@@ -1,6 +1,7 @@
 import { createFileRoute, Outlet, redirect, useRouterState } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
+import { PainelMotorista } from "@/components/PainelMotorista";
 import { AppSidebar, navItems } from "@/components/AppSidebar";
 
 export const Route = createFileRoute("/_authenticated")({
@@ -31,10 +32,10 @@ function Layout() {
             <span className="font-display font-semibold">{current}</span>
           </header>
           <main className="mx-auto w-full max-w-3xl flex-1 p-4 pb-10">
-            {role === "admin" ? <Outlet /> : <section className="rounded-xl border bg-card p-6 space-y-3">
-              <h1 className="text-xl font-bold">{role === "motorista" ? "Painel do motorista" : "Acesso pendente"}</h1>
+            {role === "admin" ? <Outlet /> : role === "motorista" ? <PainelMotorista key={user.id} userId={user.id} /> : <section className="rounded-xl border bg-card p-6 space-y-3">
+              <h1 className="text-xl font-bold">Acesso pendente</h1>
               <p>Olá, {user.user_metadata?.['nome'] || user.email}.</p>
-              <p className="text-sm text-muted-foreground">{role === "motorista" ? "Sua conta está ativa. A agenda individual de viagens será integrada em uma próxima etapa." : "Sua conta ainda não tem acesso administrativo. Solicite aprovação ao administrador responsável e entre novamente."}</p>
+              <p className="text-sm text-muted-foreground">Sua conta ainda não tem acesso administrativo. Solicite aprovação ao administrador responsável e entre novamente.</p>
             </section>}
           </main>
         </div>
