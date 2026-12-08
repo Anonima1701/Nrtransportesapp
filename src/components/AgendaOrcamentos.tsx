@@ -29,7 +29,8 @@ const budgetFields: Field[] = [
         { name: "veiculo_id", label: "Veículo", type: "ref", ref: { table: "veiculos", label: "placa" } },
         { name: "distancia_ida_km", label: "Distância somente de ida (km)", type: "number", min: 0, required: false },
         { name: "dias_parados", label: "Dias parado no destino", type: "number", min: 0, step: 1, default: 0 },
-        { name: "forma_cobranca", label: "Forma de pagamento", type: "select", options: formaCobranca, default: "entrada_50" },
+        { name: "forma_cobranca", label: "Forma de pagamento", type: "select", options: [{ value: "cliente", label: "Usar condição do cliente" }, ...formaCobranca], default: "cliente" },
+        { name: "vencimento_recebimento", label: "Vencimento do saldo (opcional)", type: "date" },
         { name: "status", label: "Status do orçamento", type: "select", options: statusOrcamentoBarra, default: "rascunho" },
         { name: "observacoes", label: "Observações", type: "textarea" },
       ];
@@ -47,6 +48,7 @@ export function AgendaOrcamentos() {
   const [filtro, setFiltro] = useState<AgendaFiltro>("todos");
   const excluir = useExcluirOrcamento();
   const qc = useQueryClient();
+  const clientes = useList("clientes");
   const budgets = useList("orcamentos", "*, clientes(nome), motoristas(nome), veiculos(placa)");
   const services = useList("servicos", "*, clientes(nome), motoristas(nome, telefone, ativo, disponivel), veiculos(modelo, placa)");
   const rows = unirAgendaOrcamentos(budgets.data ?? [], services.data ?? []).map(r => ({ ...r, status_servico: r._servico?.status, tipo_servico: r._servico?.tipo }));
@@ -59,6 +61,8 @@ export function AgendaOrcamentos() {
         toast.success("Serviço atualizado");
         return;
       }
+      const cliente = clientes.data?.find(c => c.id === record.cliente_id);
+      if (record.forma_cobranca === "cliente") record.forma_cobranca = cliente?.condicao_pagamento ?? "entrada_50";
       if (excecao_motorista && !validarPedidoExcecao(String(excecao_motivo ?? ""), excecao_confirmada === "sim")) throw new Error("Informe ao menos 10 caracteres e confirme explicitamente a autorização.");
       if (excecao_motorista) record.motorista_id = null;
       const result = id
@@ -97,7 +101,7 @@ export function AgendaOrcamentos() {
       fields={budgetFields} fieldsForRow={fieldsForRow}
       extraFields={["motorista_id", "excecao_motorista", "excecao_motivo", "excecao_confirmada"]}
       onSave={salvar} canDelete={r => r._orcamento} onDelete={r => void excluir.pedir(r)}
-      renderExtra={(v, ed) => <><OrcamentoPreco values={v} /><MotoristaForm values={v} editing={ed} agenda={Boolean(ed && !ed._orcamento)} /></>}
+      renderExtra={(v, ed) => <><OrcamentoPreco values={{...v, forma_cobranca: v.forma_cobranca === "cliente" ? clientes.data?.find(c => c.id === v.cliente_id)?.condicao_pagamento ?? "entrada_50" : v.forma_cobranca}} /><MotoristaForm values={v} editing={ed} agenda={Boolean(ed && !ed._orcamento)} /></>}
       renderItem={r => {
         const service = r._servico;
         const status = service ? statusServicoOrcamento(service.id, service.status) : statusOrcamento.find(s => s.value === r.status)?.label ?? r.status;

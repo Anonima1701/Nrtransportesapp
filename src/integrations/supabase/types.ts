@@ -22,6 +22,10 @@ export type Database = {
       }
       clientes: {
         Row: {
+          tipo_cliente: string
+          responsavel: string | null
+          condicao_pagamento: string
+          prazo_pagamento_dias: number
           cidade: string | null
           created_at: string
           documento: string | null
@@ -33,6 +37,10 @@ export type Database = {
           telefone: string | null
         }
         Insert: {
+          tipo_cliente?: string
+          responsavel?: string | null
+          condicao_pagamento?: string
+          prazo_pagamento_dias?: number
           cidade?: string | null
           created_at?: string
           documento?: string | null
@@ -44,6 +52,10 @@ export type Database = {
           telefone?: string | null
         }
         Update: {
+          tipo_cliente?: string
+          responsavel?: string | null
+          condicao_pagamento?: string
+          prazo_pagamento_dias?: number
           cidade?: string | null
           created_at?: string
           documento?: string | null
@@ -58,6 +70,11 @@ export type Database = {
       }
       manutencoes: {
         Row: {
+          fornecedor: string | null
+          valor_entrada: number
+          quantidade_parcelas: number
+          valor_pago: number | null
+          primeiro_vencimento: string | null
           created_at: string
           custo: number
           data: string
@@ -71,6 +88,11 @@ export type Database = {
           veiculo_id: string | null
         }
         Insert: {
+          fornecedor?: string | null
+          valor_entrada?: number
+          quantidade_parcelas?: number
+          valor_pago?: number | null
+          primeiro_vencimento?: string | null
           created_at?: string
           custo?: number
           data?: string
@@ -84,6 +106,11 @@ export type Database = {
           veiculo_id?: string | null
         }
         Update: {
+          fornecedor?: string | null
+          valor_entrada?: number
+          quantidade_parcelas?: number
+          valor_pago?: number | null
+          primeiro_vencimento?: string | null
           created_at?: string
           custo?: number
           data?: string
@@ -198,6 +225,7 @@ export type Database = {
       }
       orcamentos: {
         Row: {
+          vencimento_recebimento: string | null
           aceito_em: string | null
           aceito_por: string | null
           cliente_id: string | null
@@ -220,6 +248,7 @@ export type Database = {
           veiculo_id: string | null
         }
         Insert: {
+          vencimento_recebimento?: string | null
           aceito_em?: string | null
           aceito_por?: string | null
           cliente_id?: string | null
@@ -242,6 +271,7 @@ export type Database = {
           veiculo_id?: string | null
         }
         Update: {
+          vencimento_recebimento?: string | null
           aceito_em?: string | null
           aceito_por?: string | null
           cliente_id?: string | null
@@ -510,6 +540,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      registrar_pagamento_manutencao: { Args: { _id: string; _valor: number }; Returns: undefined }
       solicitacoes_admin: { Args: Record<PropertyKey, never>; Returns: { user_id: string; email: string; nome: string }[] }
       aprovar_admin: { Args: { _id: string }; Returns: undefined }
       aceitar_orcamento: {

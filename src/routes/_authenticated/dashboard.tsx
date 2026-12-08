@@ -1,3 +1,4 @@
+import { AgendaDashboard } from "@/components/AgendaDashboard";
 import { SolicitacoesAdmin } from "@/components/SolicitacoesAdmin";
 import { createFileRoute } from "@tanstack/react-router";
 import { PainelOperacional } from "@/components/PainelOperacional";
@@ -7,4 +8,4 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
   component: Page,
 });
 
-function Page() { return <><SolicitacoesAdmin /><PainelOperacional relatorio /></>; }
+function Page() { return <><SolicitacoesAdmin /><AgendaDashboard /><PainelOperacional relatorio /></>; }

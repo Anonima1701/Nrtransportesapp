@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { brl, useList, type Row } from "@/lib/crud";
+import { brl, dataBR, useList, type Row } from "@/lib/crud";
 import { formasPagamento } from "@/lib/options";
 import { podeAceitarOrcamento, statusServicoOrcamento } from "@/lib/orcamentoStatus";
 
@@ -28,24 +28,27 @@ export function OrcamentoPagamento({ o }: { o: Row }) {
 
   async function run(fn: () => PromiseLike<{ data: unknown; error: { message: string } | null }>, ok: string) {
     setBusy(true);
+    try {
     const { data, error } = await fn();
-    setBusy(false);
     if (error) return void toast.error(error.message);
     toast.success(data ? `${ok} Viagem vinculada na Agenda.` : ok);
     setValor("");
     qc.invalidateQueries();
+    } catch (e) { toast.error(String(e)); } finally { setBusy(false); }
   }
 
-  if (!r) return null;
+  if (resumo.error) return <p role="alert" className="text-destructive">{resumo.error.message}</p>;
+  if (!r) return <p className="text-sm">Carregando recebimentos...</p>;
   const aceito = o.status === "aceito";
   return (
     <div className="mt-4 min-w-0 space-y-4 border-t pt-4 text-sm text-foreground" onClick={(e) => e.stopPropagation()}>
       <dl className="grid min-w-0 grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2">
         {[
           ["Valor contratado", brl(r.valor_total)],
-          [`Entrada exigida (${o.forma_cobranca === "integral" ? "100%" : "50%"})`, brl(r.valor_exigido)],
+          [`Entrada exigida (${o.forma_cobranca === "pos_viagem" ? "0%" : o.forma_cobranca === "integral" ? "100%" : "50%"})`, brl(r.valor_exigido)],
           ["Total recebido", brl(r.valor_recebido)],
           ["Saldo pendente", brl(r.saldo)],
+          ["Vencimento", dataBR(o.vencimento_recebimento)],
           ["Status do pagamento", statusLabel[r.status_pagamento] ?? r.status_pagamento],
           ["Status do serviço", statusServicoOrcamento(r.servico_id, services.data?.find(s => s.id === r.servico_id)?.status)],
         ].map(([label, value]) => (
@@ -59,6 +62,7 @@ export function OrcamentoPagamento({ o }: { o: Row }) {
         <div className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2">
           <Button size="sm" disabled={busy} onClick={() => run(() => supabase.rpc("aceitar_orcamento", { _id: o.id, _forma: "entrada_50" }), "Aceito com entrada de 50%.")}>Aceitar · entrada 50%</Button>
           <Button size="sm" variant="secondary" disabled={busy} onClick={() => run(() => supabase.rpc("aceitar_orcamento", { _id: o.id, _forma: "integral" }), "Aceito com pagamento integral.")}>Aceitar · integral</Button>
+          <Button size="sm" variant="outline" disabled={busy} onClick={() => run(() => supabase.rpc("aceitar_orcamento", { _id: o.id, _forma: "pos_viagem" }), "Aceito com pagamento após a viagem.")}>Aceitar · após viagem</Button>
         </div>
       )}
       {aceito && Number(r.saldo) > 0 && (

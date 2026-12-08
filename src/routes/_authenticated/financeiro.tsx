@@ -1,47 +1,58 @@
 import { useState } from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { PageHeader } from "@/components/PageHeader";
 import { OrcamentoPagamento } from "@/components/OrcamentoPagamento";
-import { brl, dataBR, useList } from "@/lib/crud";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { brl, dataBR, useList, type Row } from "@/lib/crud";
+import { contasReceber, parcelasManutencao, hojeBR } from "@/lib/financeiro";
+import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/_authenticated/financeiro")({
-  head: () => ({ meta: [{ title: "Financeiro — NR Transportes" }, { name: "description", content: "Recebimentos vinculados aos orçamentos e viagens da NR Transportes." }, { property: "og:title", content: "Financeiro — NR Transportes" }, { property: "og:description", content: "Recebimentos vinculados aos orçamentos e viagens da NR Transportes." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
-  component: Page,
+  head: () => ({ meta: [{ title: "Financeiro — NR Transportes" }] }), component: Page,
 });
-
 function Page() {
-  const pagamentos = useList("pagamentos", "*, orcamentos(origem, destino, clientes(nome))", "created_at");
-  const orcamentos = useList("orcamentos", "*, clientes(nome)");
-  const [id, setId] = useState("");
-  const lista = (orcamentos.data ?? []).filter((o) => o.status !== "arquivado" && o.status !== "cancelado");
-  const sel = lista.find((o) => o.id === id);
-  const pagos = (pagamentos.data ?? []).filter((p) => p.status === "pago");
-  const recebido = pagos.reduce((a, p) => a + Number(p.valor), 0);
-  return (
-    <div className="space-y-4">
-      <PageHeader title="Pagamentos" subtitle="Recebimentos registrados direto no orçamento e na viagem" />
-      <div className="rounded-2xl bg-card p-4 shadow-card"><div className="text-xs text-muted-foreground">Total recebido (confirmado)</div><div className="text-lg font-bold text-success">{brl(recebido)}</div></div>
-      <div className="rounded-2xl bg-card p-4 shadow-card space-y-2">
-        <label htmlFor="orc" className="text-sm font-medium">Orçamento</label>
-        <select id="orc" className="h-10 w-full min-w-0 rounded-md border bg-background px-2" value={id} onChange={(e) => setId(e.target.value)}>
-          <option value="">Selecione um orçamento…</option>
-          {lista.map((o) => <option key={o.id} value={o.id}>{`${o.clientes?.nome ?? "Sem cliente"} · ${o.origem} → ${o.destino} · ${dataBR(o.data_prevista)} · ${brl(o.valor)}`}</option>)}
-        </select>
-        {sel && <>
-          <p className="text-sm text-muted-foreground">Cliente: <b className="text-foreground">{sel.clientes?.nome ?? "Sem cliente"}</b> · Viagem: <b className="text-foreground">{sel.origem} → {sel.destino}</b></p>
-          {sel.status !== "aceito" && <p className="text-sm text-destructive">Este orçamento ainda não está Aceito. Aceite-o para registrar recebimentos.</p>}
-          <OrcamentoPagamento o={sel} />
-        </>}
-      </div>
-      <div className="rounded-2xl bg-card p-4 shadow-card">
-        <h2 className="mb-2 font-semibold">Histórico de recebimentos</h2>
-        {pagos.length === 0 ? <p className="text-sm text-muted-foreground">Nenhum recebimento registrado.</p> :
-          <ul className="divide-y text-sm">{pagos.map((p) => (
-            <li key={p.id} className="flex flex-wrap justify-between gap-2 py-2">
-              <span className="min-w-0">{p.orcamentos ? `${p.orcamentos.clientes?.nome ?? "Sem cliente"} · ${p.orcamentos.origem} → ${p.orcamentos.destino}` : "Avulso"} · {dataBR(p.data)} · {String(p.forma).toUpperCase()}</span>
-              <b className="tabular-nums">{brl(p.valor)}</b>
-            </li>))}</ul>}
-      </div>
-    </div>
-  );
+  const [aba,setAba]=useState("geral");
+  const [id,setId]=useState("");
+  const pagamentos=useList("pagamentos","*, orcamentos(origem, destino, clientes(nome))","created_at");
+  const orcamentos=useList("orcamentos","*, clientes(nome, tipo_cliente)");
+  const servicos=useList("servicos","*, clientes(nome, tipo_cliente)");
+  const manutencoes=useList("manutencoes","*, veiculos(placa, modelo)");
+  const consultas=[pagamentos,orcamentos,servicos,manutencoes];
+  const erro=consultas.find(q=>q.error)?.error;
+  const loading=consultas.some(q=>q.isLoading);
+  const lista=orcamentos.data??[];
+  const pagos=(pagamentos.data??[]).filter(p=>p.status==="pago");
+  const recebiveis=contasReceber(lista,pagos,servicos.data??[]);
+  const m=manutencoes.data??[];
+  const pendentes=m.filter(x=>x.valor_pago!=null && Number(x.custo)>Number(x.valor_pago));
+  const desconhecidos=m.filter(x=>x.valor_pago==null);
+  const soma=(rows:Row[],fn:(x:Row)=>number)=>rows.reduce((a,x)=>a+fn(x),0);
+  const recebido=soma(pagos,p=>Number(p.valor));
+  const pago=soma(m,p=>Number(p.valor_pago??0));
+  const receber=soma(recebiveis,p=>p.saldo);
+  const pagar=soma(pendentes,p=>Number(p.custo)-Number(p.valor_pago));
+  return <div className="space-y-4"><PageHeader title="Financeiro" subtitle="Recebimentos e despesas de manutenção" />
+    <div className="flex flex-wrap gap-2" role="group" aria-label="Seções financeiras">{[["geral","Visão geral"],["receber","A receber"],["pagar","A pagar"],["historico","Histórico de recebimentos"]].map(([v,t])=><Button key={v} size="sm" variant={aba===v?"default":"outline"} aria-pressed={aba===v} onClick={()=>setAba(v)}>{t}</Button>)}</div>
+    {loading?<p>Carregando financeiro...</p>:erro?<p role="alert" className="text-destructive">{erro.message}</p>:<>
+    {aba==="geral" && <><div className="grid grid-cols-2 gap-3">{[["Total recebido",recebido,"receber"],["Contas a receber",receber,"receber"],["Manutenção: total pago informado",pago,"pagar"],["Manutenção: saldo a pagar",pagar,"pagar"]].map(([t,v,a])=><Button key={String(t)} variant="outline" className="h-auto whitespace-normal flex-col items-start p-4" onClick={()=>setAba(String(a))}><span className="text-xs">{t}</span><b className="text-lg">{brl(Number(v))}</b></Button>)}</div><p className="rounded-lg border p-3">Recebimentos menos manutenção paga: <b>{brl(recebido-pago)}</b>. Não representa o lucro ou saldo bancário da empresa.</p></>}
+    {(aba==="geral"||aba==="pagar")&&desconhecidos.length>0&&<p className="rounded-lg border p-3 text-sm">{desconhecidos.length} manutenção(ões) sem total pago informado. <Link to="/manutencao" className="underline">Concilie os registros antigos</Link>. Não incluídas no saldo a pagar.</p>}
+    {aba==="receber"&&<section className="space-y-3"><h2 className="font-semibold">Contas a receber · {brl(receber)}</h2>{!recebiveis.length&&<p>Nenhuma conta a receber.</p>}{recebiveis.map(o=><div key={o.id} className="rounded-xl border bg-card p-4 space-y-2"><div className="flex flex-wrap justify-between gap-2"><b>{o.clientes?.nome??"Sem cliente"} · {o.clientes?.tipo_cliente??""}</b><b>{brl(o.saldo)}</b></div><p>{o.origem} → {o.destino}</p><p className="text-sm">Contratado: {brl(o.valor)} · Recebido: {brl(o.recebido)}</p><p className="text-sm">Vencimento: {dataBR(o.vencimento_recebimento)} · {o.vencimento_recebimento ? o.vencimento_recebimento<hojeBR()?"Vencido":"Pendente":"Sem vencimento definido"}</p>{o.avulso?<p className="text-sm">Serviço antigo sem orçamento. Conciliação manual necessária.</p>:<Button size="sm" variant="outline" onClick={()=>setId(id===o.id?"":o.id)}>{id===o.id?"Fechar":"Registrar recebimento"}</Button>}{id===o.id&&!o.avulso&&<OrcamentoPagamento key={o.id} o={o}/>}</div>)}</section>}
+    {aba==="pagar"&&<section className="space-y-3"><h2 className="font-semibold">Contas a pagar · {brl(pagar)}</h2>{!pendentes.length&&<p>Nenhuma pendência de manutenção com saldo conhecido.</p>}{pendentes.map(x=><ContaPagar key={x.id} m={x}/>)}</section>}
+    {aba==="historico"&&<section className="rounded-xl bg-card p-4 space-y-3"><h2 className="font-semibold">Histórico de recebimentos</h2>{!pagos.length&&<p>Nenhum recebimento registrado.</p>}{pagos.map(p=><div key={p.id} className="flex flex-wrap justify-between gap-2 border-t pt-2 text-sm"><span>{p.orcamentos?.clientes?.nome??"Avulso"} · {p.orcamentos?.destino??""} · {dataBR(p.data)} · {String(p.forma).toUpperCase()}</span><b>{brl(p.valor)}</b></div>)}</section>}
+    </>}
+  </div>;
+}
+function ContaPagar({m}:{m:Row}){
+  const [valor,setValor]=useState(""); const [busy,setBusy]=useState(false); const qc=useQueryClient();
+  const saldo=Number(m.custo)-Number(m.valor_pago);
+  async function registrar(){
+    const v=Number(valor.replace(",","."));
+    if(!Number.isFinite(v)||v<=0||v>saldo){toast.error("Informe um valor válido até o saldo pendente.");return;}
+    if(!confirm(`Confirmar pagamento de ${brl(v)}?`))return;
+    setBusy(true);try{const {error}=await supabase.rpc("registrar_pagamento_manutencao",{_id:m.id,_valor:v});if(error)throw error;setValor("");toast.success("Pagamento registrado");await qc.invalidateQueries();}catch(e){toast.error((e as Error).message??String(e));}finally{setBusy(false);}
+  }
+  return <div className="rounded-xl border bg-card p-4 space-y-2"><div className="flex flex-wrap justify-between gap-2"><b>{m.descricao} · {m.fornecedor??"Fornecedor não informado"}</b><b>{brl(saldo)}</b></div><p className="text-sm">{m.veiculos?.placa??"—"} · Total {brl(m.custo)} · Entrada {brl(m.valor_entrada)} · Pago {brl(m.valor_pago)}</p><div className="divide-y text-sm">{parcelasManutencao(m).filter(p=>p.saldo>0).map(p=><div key={p.numero} className="flex flex-wrap justify-between gap-2 py-2"><span>Parcela {p.numero}/{m.quantidade_parcelas} · {dataBR(p.vencimento)} {p.vencimento&&p.vencimento<hojeBR()?"· Vencida":""}</span><span>{brl(p.saldo)} de {brl(p.valor)}</span></div>)}</div><div className="flex flex-wrap gap-2"><Input className="flex-1 min-w-32" aria-label="Valor pago nesta operação" type="number" min="0.01" step="0.01" max={saldo} value={valor} onChange={e=>setValor(e.target.value)} placeholder="Valor pago (R$)"/><Button disabled={busy||!valor} onClick={()=>void registrar()}>Registrar pagamento</Button></div><p className="text-xs text-muted-foreground">Abatimento das parcelas mais antigas primeiro. Parcelas mensais, sem juros adicionais.</p></div>;
 }
