@@ -317,6 +317,12 @@ export type Database = {
           },
         ]
       }
+      historico_despesas: {
+        Row: { id: string; origem: string; origem_id: string; descricao: string; valor: number; tipo: string; forma: string | null; registrado_por: string | null; registrado_em: string }
+        Insert: never
+        Update: never
+        Relationships: []
+      }
       pagamentos: {
         Row: {
           confirmado_em: string | null
@@ -588,6 +594,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      pagar_com_historico: { Args: { _origem: string; _id: string; _valor: number; _forma: string }; Returns: undefined }
       pagar_despesa_viagem: { Args: { _id: string; _valor: number }; Returns: undefined }
       registrar_pagamento_manutencao: { Args: { _id: string; _valor: number }; Returns: undefined }
       solicitacoes_admin: { Args: Record<PropertyKey, never>; Returns: { user_id: string; email: string; nome: string }[] }
