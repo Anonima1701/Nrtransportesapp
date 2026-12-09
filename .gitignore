@@ -57,3 +57,5 @@ dist/
 
 # Logs
 *.log
+# Netlify generated files
+.netlify/
